@@ -30,45 +30,15 @@ def orig(n):
     return Image.open(os.path.join(HERE, "originals", f"{n}.png")).convert("RGBA")
 
 
-# 54개월: 2티어 표시용 별·노란 구슬을 지우고 커비만 남긴 18x18 도트 (가려진 부분은 좌우대칭으로 복원)
-KIRBY_PAL = {"A": "#1a5992", "B": "#53b8ff", "C": "#3191e7", "D": "#aadafc", "F": "#000000", "G": "#c4eeff",
-             "H": "#d9f9ff", "J": "#ffffff", "K": "#7ab1f1", "L": "#ffd1d6", "M": "#9197b3", "N": "#3a3a50",
-             "O": "#5387d6", "P": "#a02363", "Q": "#ff6e93"}
-KIRBY = ["....AA......AA....",
-         "...ABBAAAAAABBA...",
-         "..ACBBDDDDDDBBCA..",
-         ".ABBCGGGGGGGGCBBA.",
-         ".ABBGGGHHHHGGGBBA.",
-         "..AGGGFJHHFJGGGA..",
-         ".AKGLLFFHHFFLLGKA.",
-         ".ADGLLMNGGNMLLGDA.",
-         ".ADGGGGGKKGGGGGDA.",
-         ".ADDGGGGGGGGGGDDA.",
-         "AGDDDGGGGGGGGDDDGA",
-         "ADDDDDDDDDDDDDDDDA",
-         "ADKDDDDDDDDDDDDKDA",
-         ".AAKDDDDDDDDDDKAA.",
-         "...AOKKKKKKKKOA...",
-         "....PQQQPPQQQP....",
-         "....PQQP..PQQP....",
-         ".....PP....PP....."]
-
-
-def hexc(h):
-    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
-
-
-def kirby_native():
-    im = Image.new("RGBA", (18, 18), CLEAR)
-    for y, row in enumerate(KIRBY):
-        for x, ch in enumerate(row):
-            if ch != ".":
-                im.putpixel((x, y), hexc(KIRBY_PAL[ch]))
-    return im
+# 54개월: 2티어 원본은 1티어 54개월 원본에 2티어 표시용 별·노란 구슬을 얹은 그림.
+# 별 없는 1티어 원본(originals/54_tier1.png, 4px 도트)을 18x18 도트로 줄여서 바탕으로 씀.
+def tier1_54_native():
+    im = Image.open(os.path.join(HERE, "originals", "54_tier1.png")).convert("RGBA")
+    return im.resize((18, 18), Image.NEAREST)
 
 
 def native(n):
-    return kirby_native() if n == "54" else to_native(n, orig(n))
+    return tier1_54_native() if n == "54" else to_native(n, orig(n))
 
 
 # ---------------------------------------------------------------- 도트 도구 (모두 '칸' 단위)
@@ -90,6 +60,16 @@ def squash(im, rows):
     off = H - len(keep)
     for j, y in enumerate(keep):
         out.paste(im.crop((0, y, W, y + 1)), (0, j + off))
+    return out
+
+
+def squash_top(im, rows):
+    """지정한 줄들을 빼고 아래쪽을 위로 당김 (위 고정). 54개월 배포본 기준."""
+    W, H = im.size
+    keep = [y for y in range(H) if y not in rows]
+    out = blank(im)
+    for j, y in enumerate(keep):
+        out.paste(im.crop((0, y, W, y + 1)), (0, j))
     return out
 
 
@@ -799,7 +779,7 @@ def a54(b, i, n):
     f = b.copy()
     if t < 0.35:
         if (i // 3) % 2:
-            f = squash(f, [9])
+            f = squash_top(f, [9])
         if 0.2 <= t < 0.26:
             for x0 in (6, 10):
                 rect(f, x0, 5, x0 + 2, 8, (196, 238, 255, 255))
@@ -831,15 +811,15 @@ def a54(b, i, n):
         return f
     p = win(t, 0.72, 1.0)
     # 볼 빵빵 (^ ^) -> 꿀꺽
-    f = squash(f, [9]) if p < 0.6 else f
+    if p < 0.6:
+        f = squash_top(f, [9])
     for x0 in (6, 10):
-        rect(f, x0, 5 if p >= 0.6 else 6, x0 + 2, 8 if p >= 0.6 else 9, (196, 238, 255, 255))
-    ey = 6 if p >= 0.6 else 7
-    for (x, y) in ((6, ey + 1), (7, ey), (10, ey), (11, ey + 1)):  # ^ ^
+        rect(f, x0, 5, x0 + 2, 8, (196, 238, 255, 255))
+    for (x, y) in ((6, 7), (7, 6), (10, 6), (11, 7)):  # ^ ^
         put(f, x, y, BLACK)
     if p < 0.6:
-        rect(f, 3, 8, 5, 10, (255, 209, 214, 255))
-        rect(f, 13, 8, 15, 10, (255, 209, 214, 255))
+        rect(f, 3, 7, 5, 9, (255, 209, 214, 255))
+        rect(f, 13, 7, 15, 9, (255, 209, 214, 255))
     else:
         f = sparkle(f, 15, 3, 1 if p < 0.85 else 0)
     return f
